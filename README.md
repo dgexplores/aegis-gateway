@@ -5,8 +5,9 @@ between your application's backend and its AI provider.**
 
 [![CI](https://github.com/dgexplores/aegis-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/dgexplores/aegis-gateway/actions/workflows/ci.yml)
 
-[Live showcase](https://aegis-gateway-free.onrender.com/showcase) ·
-[Try the console](https://aegis-gateway-free.onrender.com/dashboard) ·
+[Live judge demo — Agent Action Firewall](https://aegis-gateway-free.onrender.com/action-firewall) ·
+[Policy assistant](https://aegis-gateway-free.onrender.com/dashboard) ·
+[Engineering showcase](https://aegis-gateway-free.onrender.com/showcase) ·
 [API docs](https://aegis-gateway-free.onrender.com/docs) ·
 [Engineering case study](docs/RECRUITER-CASE-STUDY.md) ·
 [Watch the walkthrough](#watch-the-walkthrough)
@@ -99,6 +100,33 @@ to echo: inspect the actual response provider. Real-model verification needs
 `--provider openai --check` (or another selected provider) plus manual review
 of the answer against its source. [Full setup and presenter guide](docs/SHOWCASE.md).
 
+## Judge walkthrough (three minutes)
+
+Before presenting, run the two independent evidence checks:
+
+```bash
+python scripts/showcase.py --check --report work/judge-showcase.json
+python scripts/recruiter_demo.py --output-dir work/judge-evidence
+python scripts/showcase.py
+```
+
+1. Open the printed dashboard and select Vacation days. Northstar's fictional
+   policy grants 20 days annually. Expand Show details to inspect the retrieved
+   source and serving provider.
+2. Select Try privacy check and inspect the outbound email alias. Select Try
+   attack attempt and inspect the refusal and absent outbound payload.
+3. Open Admin, then Chain. Show the verified audit chain. Open the HTTP report
+   to show a second tenant retrieved its own 15-day policy and received HTTP
+   403 when it requested Northstar's audit records.
+4. Open `work/judge-evidence/index.html` to show the deliberate provider failure
+   followed by a successful fallback, and verification failure on an altered
+   copy of the audit file.
+
+The offline mode uses echo, so it demonstrates controls and retrieval without
+model-generated answers. The failure experiment uses a recording provider and
+an injected transport error. All people and policies are fictional. See the
+[presenter guide](docs/SHOWCASE.md) for setup and real-provider limitations.
+
 ## Connect a website or workflow
 
 Call AEGIS from your backend or a server-side HTTP workflow step. Keep scoped
@@ -147,6 +175,12 @@ Reproduce the experiments and verification:
 make recruiter-evidence   # HTML + JSON; real pipeline with recording/failing providers
 make verify              # full local verification gates
 ```
+
+For an inspectable evaluation run, use `make eval-report`. It writes JSON and
+standalone HTML with selected cases, retrieved context, response checks, actual
+provider identity and run provenance. Compare runs by case id to find regressions
+hidden by an unchanged average. [Evaluation guide](docs/EVALUATION.md) ·
+[Contribution provenance](docs/PROVENANCE.md).
 
 The last recorded suite completed with **533 passed, 5 skipped**. The skipped
 checks require a live provider. Seven evidence fixtures inspect downstream

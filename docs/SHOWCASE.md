@@ -42,7 +42,7 @@ The launcher checks that the corresponding OPENAI_API_KEY, ANTHROPIC_API_KEY or 
 python scripts/showcase.py --provider openai --check --report work/showcase-real.json
 ```
 
-This verifies retrieval, masking, blocking and provider identity. Read the returned policy_answer and compare it with src/aegis/static/showcase-policies.json; successful transport and a citation do not establish answer correctness. Do not describe a real-model presentation as verified until this check and answer review succeed in your environment.
+This verifies retrieval, masking, blocking, provider identity, second-tenant retrieval isolation, cross-tenant audit denial and audit-chain integrity. Read the returned policy_answer and compare it with src/aegis/static/showcase-policies.json; successful transport and a citation do not establish answer correctness. Do not describe a real-model presentation as verified until this check and answer review succeed in your environment.
 
 For a reproducible controls-only check:
 
@@ -66,6 +66,20 @@ for backend, security and AI platform discussions.
 4. **Show a refusal (35 seconds).** Select Try attack attempt. Inspect the refusal and absent outbound payload. This demonstrates one supported attack pattern, not universal injection protection. These guided control examples run independently, so they do not become policy context.
 5. **Review evidence (30 seconds).** Open Admin. On the local launcher, the visit key is prefilled with operator scope. Review the Chain tab and verification results. In other deployments, use an appropriately scoped operator credential. A linked audit log detects supported alterations to retained records; it does not guarantee complete history or compliance.
 6. **Close with the boundary (10 seconds).** “This is a working gateway prototype with a reproducible local showcase. A company pilot still needs its own credentials, documents, persistent storage and acceptance checks.”
+
+## Judge evidence to prepare before going on stage
+
+Run `python scripts/showcase.py --check --report work/judge-showcase.json`
+and `python scripts/recruiter_demo.py --output-dir work/judge-evidence`.
+The first launches an isolated HTTP server with two independent credentials.
+The report captures Partner's retrieved source and the 403 rejection when
+Partner asks for Northstar audit records. It also records chain integrity and
+length. The second runs the actual gateway pipeline with a deliberately failing
+provider and recording fallback. Open its generated HTML at
+`work/judge-evidence/index.html` to inspect the observed calls and altered-log
+verification. This can be shown alongside the live dashboard without network
+access or extra provider credentials. For a three-minute slot, keep the reports
+open before starting and use the concise walkthrough in the README.
 
 ## Readiness and onboarding
 

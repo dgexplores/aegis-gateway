@@ -292,3 +292,40 @@ def test_overview_reports_audit_cost_means(client):
     assert cost["appends"] >= 1
     assert cost["mean_hold_ms"] > 0
     assert cost["mean_lock_wait_ms"] >= 0
+
+
+def test_action_firewall_journey(client):
+    def submit(tool, destination, content):
+        body = {
+            "tool": tool,
+            "destination": destination,
+            "content": content,
+            "request_id": str(__import__("uuid").uuid4()),
+        }
+        response = client.post("/v1/actions", json=body, headers=_user())
+        assert response.status_code == 200
+        return body, response.json()
+
+    assert client.get("/action-firewall").status_code == 200
+    _, blocked = submit("send_message", "external_vendor", "Employee record: alex@example.test")
+    assert blocked["status"] == "blocked"
+    assert blocked["simulated_tool_calls"] == 0
+    _, pii = submit("send_message", "internal_hr", "Employee record: alex@example.test")
+    assert pii["status"] == "blocked"
+    assert pii["pii_types"] == ["EMAIL"]
+    assert "alex@example.test" not in str(pii)
+    _, allowed = submit("send_message", "internal_hr", "Review policy")
+    assert allowed["simulated_tool_calls"] == 1
+    body, pending = submit("update_ticket", "hr_ticket_queue", "Close policy review")
+    assert pending["status"] == "pending"
+    path = f"/admin/actions/{pending['tenant']}/{pending['request_id']}"
+    assert client.post(path, json={"approve": True}, headers=_user()).status_code == 403
+    approved = client.post(path, json={"approve": True}, headers=_admin()).json()
+    assert approved["simulated_tool_calls"] == 1
+    assert approved["status"] == "executed"
+    assert client.post(path, json={"approve": True}, headers=_admin()).status_code == 409
+    assert client.post("/v1/actions", json=body, headers=_user()).json() == approved
+    body["content"] = "Different content"
+    assert client.post("/v1/actions", json=body, headers=_user()).status_code == 409
+    chain = client.get("/admin/overview", headers=_admin()).json()["audit_chain"]
+    assert chain["intact"]
