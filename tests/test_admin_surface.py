@@ -295,12 +295,14 @@ def test_overview_reports_audit_cost_means(client):
 
 
 def test_action_firewall_journey(client):
+    import uuid
+
     def submit(tool, destination, content):
         body = {
             "tool": tool,
             "destination": destination,
             "content": content,
-            "request_id": str(__import__("uuid").uuid4()),
+            "request_id": str(uuid.uuid4()),
         }
         response = client.post("/v1/actions", json=body, headers=_user())
         assert response.status_code == 200
@@ -329,3 +331,19 @@ def test_action_firewall_journey(client):
     assert client.post("/v1/actions", json=body, headers=_user()).status_code == 409
     chain = client.get("/admin/overview", headers=_admin()).json()["audit_chain"]
     assert chain["intact"]
+
+
+def test_sandbox_reviewer_is_demo_only(client, monkeypatch):
+    import uuid
+
+    request_id = str(uuid.uuid4())
+    body = dict(tool="update_ticket", destination="hr_ticket_queue", content="Review", request_id=request_id)
+    assert client.post("/v1/actions", json=body, headers=_user()).json()["status"] == "pending"
+    path = f"/v1/demo/actions/{request_id}/simulate"
+    assert client.post(path, json={"approve": True}, headers=_user()).status_code == 403
+    monkeypatch.setattr(STATE["gateway"].settings, "env", "development")
+    monkeypatch.setattr(STATE["gateway"].settings, "demo_api_key", USER_KEY)
+    assert client.post(path, json={"approve": True}, headers=_admin()).status_code == 403
+    result = client.post(path, json={"approve": True}, headers=_user()).json()
+    assert result["operator"] == "simulated-reviewer"
+    assert client.post(path, json={"approve": True}, headers=_user()).status_code == 409
