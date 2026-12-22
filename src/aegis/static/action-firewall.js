@@ -20,7 +20,10 @@ async function submit(tool, destination, content) {
 }
 async function resolve(approve) {
   if (!decision || decision.status !== 'pending') return;
-  decision = await api('/admin/actions/'+encodeURIComponent(decision.tenant)+'/'+decision.request_id, {approve});
+  const path = key.defaultValue && key.value === key.defaultValue
+    ? '/v1/demo/actions/'+decision.request_id+'/simulate'
+    : '/admin/actions/'+encodeURIComponent(decision.tenant)+'/'+decision.request_id;
+  decision = await api(path, {approve});
   updateControls();
 }
 const actions = {

@@ -1394,6 +1394,28 @@ async def action_decide(
     return await firewall.decide(tenant, tenant_id, request_id, body.approve, gateway)
 
 
+@app.post("/v1/demo/actions/{request_id}/simulate")
+async def simulate_decision(
+    request_id: str,
+    body: ActionDecision,
+    tenant: Tenant = Depends(get_tenant),
+    gateway: Gateway = Depends(get_gateway),
+) -> dict:
+    settings = gateway.settings
+    configured = settings.tenant_map().get(tenant.id)
+    if (
+        settings.env != "development"
+        or not settings.demo_api_key
+        or not configured
+        or configured[0] != Authenticator.hash_key(settings.demo_api_key)
+        or "chat" not in tenant.scopes
+    ):
+        raise HTTPException(403, "development demo only")
+    firewall: ActionFirewall = STATE["action_firewall"]
+    reviewer = Tenant(id="simulated-reviewer", scopes=frozenset())
+    return await firewall.decide(reviewer, tenant.id, request_id, body.approve, gateway)
+
+
 @app.get("/action-firewall", include_in_schema=False)
 async def action_firewall_page():
     return _serve_template("action-firewall.html", _render_dashboard)
