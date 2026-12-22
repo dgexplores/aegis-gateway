@@ -99,6 +99,33 @@ to echo: inspect the actual response provider. Real-model verification needs
 `--provider openai --check` (or another selected provider) plus manual review
 of the answer against its source. [Full setup and presenter guide](docs/SHOWCASE.md).
 
+## Judge walkthrough (three minutes)
+
+Before presenting, run the two independent evidence checks:
+
+```bash
+python scripts/showcase.py --check --report work/judge-showcase.json
+python scripts/recruiter_demo.py --output-dir work/judge-evidence
+python scripts/showcase.py
+```
+
+1. Open the printed dashboard and select Vacation days. Northstar's fictional
+   policy grants 20 days annually. Expand Show details to inspect the retrieved
+   source and serving provider.
+2. Select Try privacy check and inspect the outbound email alias. Select Try
+   attack attempt and inspect the refusal and absent outbound payload.
+3. Open Admin, then Chain. Show the verified audit chain. Open the HTTP report
+   to show a second tenant retrieved its own 15-day policy and received HTTP
+   403 when it requested Northstar's audit records.
+4. Open `work/judge-evidence/index.html` to show the deliberate provider failure
+   followed by a successful fallback, and verification failure on an altered
+   copy of the audit file.
+
+The offline mode uses echo, so it demonstrates controls and retrieval without
+model-generated answers. The failure experiment uses a recording provider and
+an injected transport error. All people and policies are fictional. See the
+[presenter guide](docs/SHOWCASE.md) for setup and real-provider limitations.
+
 ## Connect a website or workflow
 
 Call AEGIS from your backend or a server-side HTTP workflow step. Keep scoped

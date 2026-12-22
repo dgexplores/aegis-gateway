@@ -34,11 +34,15 @@ def main() -> int:
     if key_var and not os.environ.get(key_var):
         parser.error(f"Export {key_var} before selecting {args.provider}; do not paste it into the UI.")
     token = secrets.token_urlsafe(32)
+    partner_token = secrets.token_urlsafe(32)
     env = {k: v for k, v in os.environ.items() if not k.startswith("AEGIS_")}
     env.update(
         {
             "AEGIS_ENV": "development",
-            "AEGIS_TENANTS": f"showcase:{hashlib.sha256(token.encode()).hexdigest()}:chat+rag+admin",
+            "AEGIS_TENANTS": (
+                f"showcase:{hashlib.sha256(token.encode()).hexdigest()}:chat+rag+admin,"
+                f"partner:{hashlib.sha256(partner_token.encode()).hexdigest()}:chat+rag"
+            ),
             "AEGIS_DEMO_API_KEY": token,
             "AEGIS_PROVIDERS": args.provider,
             "AEGIS_AUDIT_HMAC_KEY": secrets.token_hex(32),
@@ -119,10 +123,28 @@ def main() -> int:
                         ]
                     },
                 )
+                partner_headers = {"Authorization": f"Bearer {partner_token}"}
+                partner_doc = {"source": "partner-leave.md", "text": "Partner employees get 15 vacation days annually."}
+                client.post("/v1/rag/ingest", json=partner_doc, headers=partner_headers).raise_for_status()
+                partner_query = client.post(
+                    "/v1/rag/query", json={"question": "How many vacation days do I get?"}, headers=partner_headers
+                )
+                partner_query.raise_for_status()
+                partner_sources = [c["source"] for c in partner_query.json()["citations"]]
+                partner_inventory = client.get("/v1/rag/documents", headers=partner_headers)
+                partner_inventory.raise_for_status()
+                denied = client.get("/admin/audit", params={"tenant": "showcase"}, headers=partner_headers)
+                overview = client.get("/admin/overview")
+                overview.raise_for_status()
+                chain = overview.json()["audit_chain"]
                 outbound = json.dumps(privacy.get("outbound"))
                 policy_provider = policy.get("provider")
                 privacy_provider = privacy.get("provider")
                 checks = {
+                    "partner_retrieval_isolated": partner_sources == [partner_doc["source"]]
+                    and partner_inventory.json()["documents_total"] == 1,
+                    "cross_tenant_audit_denied": denied.status_code == 403,
+                    "audit_chain_intact": chain["intact"] and chain["length"] > 0,
                     "policy_context_retrieved": any(c["source"] == "northstar-leave.md" for c in policy["citations"]),
                     "policy_allowed": not policy["blocked"] and bool(policy.get("audit_seq")),
                     "requested_provider_served_both_requests": policy_provider == args.provider == privacy_provider,
@@ -138,6 +160,9 @@ def main() -> int:
                     "policy_provider": policy_provider,
                     "privacy_provider": privacy_provider,
                     "checks": checks,
+                    "partner_sources": partner_sources,
+                    "cross_tenant_audit_status": denied.status_code,
+                    "audit_chain_length": chain["length"],
                     "policy_answer": policy["answer"],
                     "limits": (
                         "Echo verifies controls only. Retrieved context does not prove answer accuracy; "
