@@ -76,13 +76,14 @@ class ActionFirewall:
                 raise HTTPException(404, "action not found")
             if old["status"] != "pending":
                 raise HTTPException(409, "action is already resolved")
+            status = "executed" if approve else "rejected"
             row = dict(
                 old,
-                status="executed" if approve else "rejected",
+                status=status,
                 reason="operator approved" if approve else "operator rejected",
                 simulated_tool_calls=int(approve),
                 operator=operator.id,
             )
-            row["audit_seq"] = await gateway.audit_async(tenant_id, "action_" + row["status"], row)
+            row["audit_seq"] = await gateway.audit_async(tenant_id, "action_" + status, row)
             self.records[(tenant_id, request_id)] = row
             return row.copy()
