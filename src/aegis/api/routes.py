@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from aegis.action_firewall import ActionFirewall, ActionRequest
 from aegis.api.middleware import (
     DrainMiddleware,
     RequestContextMiddleware,
@@ -172,6 +173,7 @@ async def lifespan(app: FastAPI):
         if "settings" not in STATE:
             STATE["settings"] = STATE["gateway"].settings
 
+    STATE["action_firewall"] = ActionFirewall()
     seeded = await asyncio.to_thread(seed_demo_policies, STATE["gateway"].settings)
     if seeded:
         log.info("loaded %d fictional policies for the configured evaluation tenant", seeded)
@@ -1363,6 +1365,38 @@ def _render_dashboard(html: str) -> str:
         .replace("__AEGIS_MODE_SLOT__", mode)
         .replace("__AEGIS_MODE_DETAIL_SLOT__", detail)
     )
+
+
+@app.post("/v1/actions")
+async def action_submit(
+    body: ActionRequest, tenant: Tenant = Depends(get_tenant), gateway: Gateway = Depends(get_gateway)
+) -> dict:
+    if "chat" not in tenant.scopes:
+        raise HTTPException(403, "chat scope required")
+    firewall: ActionFirewall = STATE["action_firewall"]
+    return await firewall.submit(tenant, body, gateway)
+
+
+class ActionDecision(BaseModel):
+    approve: bool
+
+
+@app.post("/admin/actions/{tenant_id}/{request_id}")
+async def action_decide(
+    tenant_id: str,
+    request_id: str,
+    body: ActionDecision,
+    tenant: Tenant = Depends(get_tenant),
+    gateway: Gateway = Depends(get_gateway),
+) -> dict:
+    _require_admin(tenant)
+    firewall: ActionFirewall = STATE["action_firewall"]
+    return await firewall.decide(tenant, tenant_id, request_id, body.approve, gateway)
+
+
+@app.get("/action-firewall", include_in_schema=False)
+async def action_firewall_page():
+    return _serve_template("action-firewall.html", _render_dashboard)
 
 
 @app.get("/dashboard", include_in_schema=False)
