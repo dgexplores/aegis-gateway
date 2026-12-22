@@ -5,8 +5,8 @@ between your application's backend and its AI provider.**
 
 [![CI](https://github.com/dgexplores/aegis-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/dgexplores/aegis-gateway/actions/workflows/ci.yml)
 
-[Live showcase](https://aegis-gateway-free.onrender.com/showcase) ·
-[Try the console](https://aegis-gateway-free.onrender.com/dashboard) ·
+[Live judge demo — try the policy assistant](https://aegis-gateway-free.onrender.com/dashboard) ·
+[Engineering showcase](https://aegis-gateway-free.onrender.com/showcase) ·
 [API docs](https://aegis-gateway-free.onrender.com/docs) ·
 [Engineering case study](docs/RECRUITER-CASE-STUDY.md) ·
 [Watch the walkthrough](#watch-the-walkthrough)
